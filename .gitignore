@@ -4,6 +4,8 @@
 .venv/
 *.log
 *.sqlite*
+*.db
+*.db-*
 *.session*
 *.py[cod]
 __pycache__/
