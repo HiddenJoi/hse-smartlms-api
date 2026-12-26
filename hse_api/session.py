@@ -32,13 +32,17 @@ class Reader:
         self.client = client
 
     async def snapshot(self, now, previous=None):
+        return await self.read('snapshot', now, previous)
+
+    async def read(self, method, *args):
+        # Method names come only from the fixed service handlers.
         established = self.client is not None
         if not established:
             await self.login()
         try:
-            return await self.client.snapshot(now, previous)
+            return await getattr(self.client, method)(*args)
         except SessionExpired:
             if not established:
                 raise
         await self.login()
-        return await self.client.snapshot(now, previous)
+        return await getattr(self.client, method)(*args)

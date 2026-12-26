@@ -10,13 +10,18 @@ from urllib.parse import urljoin, urlsplit
 import httpx
 from bs4 import BeautifulSoup
 
-from .common import MOSCOW, SourceError, normalize
+from . import documents
+from .common import MOSCOW, NotAvailable, SourceError, TooLarge, normalize
+from .links import LMS, checked_url, file_url, material_url, module_url, positive
 
-LMS = 'https://edu.hse.ru'
 SSO = 'https://saml.hse.ru'
 LOGIN = '/realms/hse/login-actions/authenticate'
 CALLBACK = '/auth/oidckc/'
-READS = frozenset(('core_course_get_enrolled_courses_by_timeline_classification',
+MAX_FILE = 32 * 1024 * 1024
+KINDS = frozenset(('page', 'url', 'resource', 'assign', 'quiz', 'forum', 'folder', 'book'))
+READS = frozenset(('core_calendar_get_calendar_monthly_view',
+                   'message_popup_get_popup_notifications',
+                   'core_course_get_enrolled_courses_by_timeline_classification',
                    'core_calendar_get_action_events_by_timesort'))
 
 
@@ -47,25 +52,12 @@ class Credentials:
         return sha256(self.login.casefold().encode()).hexdigest()
 
 
-def checked_url(url, *, sso=False):
-    try:
-        parsed = httpx.URL(url)
-        origins = ('edu.hse.ru', 'saml.hse.ru') if sso else ('edu.hse.ru',)
-        if (parsed.scheme == 'https' and parsed.host in origins and parsed.port in (None, 443)
-                and not parsed.userinfo and '@' not in urlsplit(url).netloc and '\\' not in url
-                and not re.search(r'[\x00-\x20]', url)):
-            return parsed
-    except (httpx.InvalidURL, ValueError):
-        pass
-    raise SourceError('SmartLMS вернул недопустимый адрес')
-
-
 class SmartLMS:
     """Do not share this cookie jar with file hosting, Telegram or OpenAI."""
     def __init__(self, credentials, *, transport=None):
         self.credentials = credentials
         self._http = httpx.AsyncClient(transport=transport, timeout=24, follow_redirects=False, trust_env=False,
-                                       headers={'User-Agent': 'HSE-SmartLMS-API/0.1'})
+                                       headers={'User-Agent': 'HSE-SmartLMS-API/0.2'})
         self._key = None
 
     async def __aenter__(self):
@@ -74,7 +66,8 @@ class SmartLMS:
     async def __aexit__(self, *exc):
         await self._http.aclose()
 
-    async def _request(self, url, *, sso=False, form=None, payload=None, limit=6_000_000):
+    async def _request(self, url, *, sso=False, form=None, payload=None, limit=6_000_000,
+                       landing=False, download=False):
         for _ in range(12):
             target = checked_url(url, sso=sso)
             method = 'GET' if form is None and payload is None else 'POST'
@@ -84,24 +77,47 @@ class SmartLMS:
                         raise SourceError('Неожиданная переадресация формы ВШЭ')
                     url = urljoin(str(target), response.headers['location'])
                     if self._key and not sso:
-                        redirect = checked_url(url, sso=True)
+                        if landing and (file_url(url) or material_url(url)):
+                            # Inspect the destination, never fetch a redirect with LMS cookies.
+                            return httpx.URL(url), None
+                        try:
+                            redirect = checked_url(url, sso=True)
+                        except SourceError:
+                            if download or landing:
+                                raise NotAvailable() from None
+                            raise
                         if redirect.host == 'saml.hse.ru' or redirect.path.startswith(('/login/', '/auth/')):
                             raise SessionExpired('Сессия SmartLMS истекла')
+                        if landing or download:
+                            raise NotAvailable()
                         raise SourceError('Неожиданный переход при чтении SmartLMS')
                     form = payload = None
                     continue
                 if self._key and response.status_code == 401:
                     raise SessionExpired('Сессия SmartLMS истекла')
-                if self._key and response.status_code == 403 and target.path == '/course/view.php':
-                    raise SourceError('Нет доступа к курсу SmartLMS')
+                if self._key and response.status_code in (403, 404, 410):
+                    raise NotAvailable()
                 if response.status_code in (401, 403):
                     raise LoginError('SmartLMS отклонил доступ')
                 response.raise_for_status()
+                if download:
+                    if 'html' in response.headers.get('content-type', '').lower():
+                        raise NotAvailable()
+                    size = response.headers.get('content-length')
+                    if size and int(size) > limit:
+                        raise TooLarge()
                 data = bytearray()
                 async for chunk in response.aiter_bytes(64 * 1024):
                     data.extend(chunk)
                     if len(data) > limit:
+                        if download:
+                            raise TooLarge()
                         raise SourceError('Превышен размер ответа SmartLMS')
+                if self._key and not download and b'notloggedin' in data and b'page-login-index' in data:
+                    raise SessionExpired('Сессия SmartLMS истекла')
+                if download and re.match(rb'\s*(?:\xef\xbb\xbf)?\s*<(?:!doctype\s+html|html|head|body|main|form)\b',
+                                         data[:1024], re.I):
+                    raise NotAvailable()
                 return target, bytes(data)
         raise SourceError('Слишком много переходов при входе в SmartLMS')
 
@@ -184,7 +200,11 @@ class SmartLMS:
                 cid = course['id']
                 found[cid] = dict(id=cid, title=normalize(course['fullname'])[:300],
                                   url=f'{LMS}/course/view.php?id={cid}', start=course.get('startdate'),
-                                  end=course.get('enddate'))
+                                  end=course.get('enddate'), short_name=normalize(course.get('shortname')),
+                                  category=normalize(course.get('coursecategory')),
+                                  summary=documents.plain(course.get('summary')),
+                                  progress=course.get('progress') if course.get('hasprogress') else None,
+                                  favourite=bool(course.get('isfavourite')))
             following = page.get('nextoffset')
             if not rows or following in (None, 0, -1):
                 return list(found.values())
@@ -200,6 +220,69 @@ class SmartLMS:
         if target.path != '/course/view.php' or target.params.get('id') != str(course_id):
             raise SourceError('Нет доступа к странице курса SmartLMS')
         return html
+
+    async def calendar(self, year, month):
+        data = await self._read('core_calendar_get_calendar_monthly_view', year=year, month=month)
+        return await asyncio.to_thread(documents.calendar, data)
+
+    async def profile(self):
+        _, html = await self._request(LMS + '/user/profile.php')
+        return await asyncio.to_thread(documents.profile, html)
+
+    async def notifications(self, offset, limit):
+        data = await self._read('message_popup_get_popup_notifications', useridto=0, offset=offset, limit=limit)
+        return await asyncio.to_thread(documents.notifications, data)
+
+    async def grades(self, course_id=None):
+        if course_id is None:
+            _, html = await self._request(LMS + '/grade/report/overview/index.php')
+            return await asyncio.to_thread(documents.overview, html)
+        if not positive(course_id):
+            raise NotAvailable()
+        _, html = await self._request(f'{LMS}/grade/report/user/index.php?id={course_id}')
+        return await asyncio.to_thread(documents.report, html)
+
+    async def sections(self, course_id, register):
+        html = await self._course_page(course_id)
+        base = f'{LMS}/course/view.php?id={course_id}'
+        return await asyncio.to_thread(documents.sections, html, base, register)
+
+    async def activity(self, item, page, register):
+        kind = item['kind']
+        if (kind not in KINDS or module_url(item['url']) != item['url']
+                or not item['url'].startswith(f'{LMS}/mod/{kind}/')):
+            raise NotAvailable()
+        url = item['url']
+        if kind == 'url':
+            url += '&forceview=1'
+        if page:
+            if kind != 'forum' or not positive(page):
+                raise NotAvailable()
+            url += f'&page={page}'
+        target, html = await self._request(url, landing=kind in ('resource', 'url'))
+        if html is None:
+            file = file_url(str(target))
+            link = material_url(str(target))
+            return dict(description=item['text'], dates=item['dates'], content='', completion='',
+                        files=[register(file)] if file else [],
+                        links=[dict(title=item['title'], url=link)] if link else [])
+        return await asyncio.to_thread(documents.activity, html, item, register)
+
+    async def discussion(self, item, page, discussion_id, register):
+        if item['kind'] != 'forum' or not positive(discussion_id):
+            raise NotAvailable()
+        index = await self.activity(item, page, register)
+        if not any(d['id'] == discussion_id for d in index['discussions']):
+            raise NotAvailable()
+        url = f'{LMS}/mod/forum/discuss.php?d={discussion_id}'
+        _, html = await self._request(url)
+        return await asyncio.to_thread(documents.discussion, html, url, register)
+
+    async def download(self, url):
+        if not url or file_url(url) != url:
+            raise NotAvailable()
+        _, body = await self._request(url, download=True, limit=MAX_FILE)
+        return body
 
     async def events(self, now):
         events = {}
@@ -276,19 +359,6 @@ def calendar_entry(event):
                 time=datetime.fromtimestamp(when, MOSCOW).isoformat(timespec='seconds'),
                 due=event_type in ('due', 'close', 'submissionend', 'assessmentend'),
                 url=url or f"{LMS}/calendar/view.php?view=day&time={when}")
-
-
-def module_url(raw):
-    if not raw or not isinstance(raw, str):
-        return None
-    try:
-        target = checked_url(urljoin(LMS, raw))
-        key = target.params.get('id', '')
-        if re.fullmatch(r'/mod/[a-z0-9_]+/view\.php', target.path) and re.fullmatch('[0-9]{1,12}', key):
-            return f'{LMS}{target.path}?id={key}'
-    except (SourceError, ValueError):
-        pass
-    return None
 
 
 def course_activities(html):

@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "HSE SmartLMS API",
-    "version": "0.1.0",
-    "description": "Неофициальный сервис чтения одного аккаунта. Время событий в часовом поясе Москвы."
+    "version": "0.2.0",
+    "description": "Неофициальный API для чтения данных одного аккаунта ВШЭ. Даты календаря приведены по Москве. Доступ к файлам требует Bearer-токен."
   },
   "servers": [
     {
@@ -42,7 +42,8 @@
               }
             }
           }
-        }
+        },
+        "operationId": "getHealth"
       }
     },
     "/v1/status": {
@@ -82,16 +83,13 @@
             }
           },
           "401": {
-            "description": "Нужен Bearer-токен",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error401"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
           }
-        }
+        },
+        "operationId": "getStatus"
       }
     },
     "/v1/courses": {
@@ -125,26 +123,16 @@
             }
           },
           "401": {
-            "description": "Нужен Bearer-токен",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error401"
           },
           "503": {
-            "description": "ВШЭ временно недоступна или требует повторного входа",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error503"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
           }
-        }
+        },
+        "operationId": "getCourses"
       }
     },
     "/v1/courses/{id}": {
@@ -186,36 +174,19 @@
             }
           },
           "401": {
-            "description": "Нужен Bearer-токен",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error401"
           },
           "404": {
-            "description": "Курс недоступен",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error404"
           },
           "503": {
-            "description": "ВШЭ временно недоступна или требует повторного входа",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error503"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
           }
-        }
+        },
+        "operationId": "getCoursesById"
       }
     },
     "/v1/events": {
@@ -249,26 +220,16 @@
             }
           },
           "401": {
-            "description": "Нужен Bearer-токен",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error401"
           },
           "503": {
-            "description": "ВШЭ временно недоступна или требует повторного входа",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Error503"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
           }
-        }
+        },
+        "operationId": "getEvents"
       }
     },
     "/v1/snapshot": {
@@ -314,26 +275,732 @@
             }
           },
           "401": {
-            "description": "Нужен Bearer-токен",
+            "$ref": "#/components/responses/Error401"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "operationId": "getSnapshot"
+      }
+    },
+    "/v1/profile": {
+      "get": {
+        "summary": "Получить данные своего профиля",
+        "responses": {
+          "200": {
+            "description": "Успешное чтение",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Error"
+                  "type": "object",
+                  "properties": {
+                    "checked": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "name": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "fields": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Field"
+                      }
+                    }
+                  },
+                  "required": [
+                    "checked",
+                    "name",
+                    "fields"
+                  ]
                 }
               }
             }
           },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
           "503": {
-            "description": "ВШЭ временно недоступна или требует повторного входа",
+            "$ref": "#/components/responses/Error503"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "operationId": "getProfile"
+      }
+    },
+    "/v1/grades": {
+      "get": {
+        "summary": "Получить сводку оценок по курсам",
+        "responses": {
+          "200": {
+            "description": "Успешное чтение",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Error"
+                  "type": "object",
+                  "properties": {
+                    "checked": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "grades": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CourseGrade"
+                      }
+                    }
+                  },
+                  "required": [
+                    "checked",
+                    "grades"
+                  ]
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
           }
-        }
+        },
+        "operationId": "getGrades"
+      }
+    },
+    "/v1/notifications": {
+      "get": {
+        "summary": "Прочитать уведомления без отметки о прочтении",
+        "responses": {
+          "200": {
+            "description": "Успешное чтение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "checked": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "notifications": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Notice"
+                      }
+                    },
+                    "unread": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "checked",
+                    "notifications",
+                    "unread"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 999999,
+              "default": 0
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 25
+            }
+          }
+        ],
+        "operationId": "getNotifications"
+      }
+    },
+    "/v1/calendar": {
+      "get": {
+        "summary": "Получить события выбранного месяца",
+        "responses": {
+          "200": {
+            "description": "Успешное чтение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "checked": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "month": {
+                      "type": "string",
+                      "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$",
+                      "example": "2026-12"
+                    },
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CalendarEvent"
+                      }
+                    }
+                  },
+                  "required": [
+                    "checked",
+                    "month",
+                    "events"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])$",
+              "example": "2026-12"
+            }
+          }
+        ],
+        "operationId": "getCalendar"
+      }
+    },
+    "/v1/courses/{id}/grades": {
+      "get": {
+        "summary": "Прочитать свой журнал оценок в курсе",
+        "responses": {
+          "200": {
+            "description": "Успешное чтение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "checked": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "course_id": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 999999999999
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Grade"
+                      }
+                    }
+                  },
+                  "required": [
+                    "checked",
+                    "course_id",
+                    "items"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 999999999999
+            }
+          }
+        ],
+        "operationId": "getCoursesByIdGrades"
+      }
+    },
+    "/v1/courses/{id}/sections": {
+      "get": {
+        "summary": "Получить разделы курса и вложения",
+        "responses": {
+          "200": {
+            "description": "Успешное чтение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "checked": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "course_id": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 999999999999
+                    },
+                    "sections": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Section"
+                      }
+                    },
+                    "files": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/File"
+                      }
+                    },
+                    "links": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Link"
+                      }
+                    }
+                  },
+                  "required": [
+                    "checked",
+                    "course_id",
+                    "sections",
+                    "files",
+                    "links"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 999999999999
+            }
+          }
+        ],
+        "operationId": "getCoursesByIdSections"
+      }
+    },
+    "/v1/activities": {
+      "get": {
+        "summary": "Выбрать активности по курсу и типу",
+        "responses": {
+          "200": {
+            "description": "Успешное чтение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "checked": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "activities": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ActivityRef"
+                      }
+                    }
+                  },
+                  "required": [
+                    "checked",
+                    "activities"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "name": "course_id",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 999999999999
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9_]{1,48}$"
+            }
+          }
+        ],
+        "operationId": "getActivities"
+      }
+    },
+    "/v1/activities/{id}": {
+      "get": {
+        "summary": "Открыть материал, задание, сводку теста или форум",
+        "responses": {
+          "200": {
+            "description": "Успешное чтение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "checked": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "activity": {
+                      "$ref": "#/components/schemas/ActivityRef"
+                    },
+                    "detail_available": {
+                      "type": "boolean"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "content": {
+                      "type": "string"
+                    },
+                    "completion": {
+                      "type": "string"
+                    },
+                    "dates": {
+                      "type": "string"
+                    },
+                    "files": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/File"
+                      }
+                    },
+                    "links": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Link"
+                      }
+                    },
+                    "assignment": {
+                      "$ref": "#/components/schemas/Assignment"
+                    },
+                    "quiz": {
+                      "$ref": "#/components/schemas/Quiz"
+                    },
+                    "discussions": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Discussion"
+                      }
+                    }
+                  },
+                  "required": [
+                    "checked",
+                    "activity",
+                    "detail_available"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 999999999999
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 999,
+              "default": 0,
+              "description": "Номер страницы форума с нуля"
+            }
+          }
+        ],
+        "operationId": "getActivitiesById"
+      }
+    },
+    "/v1/activities/{id}/discussions/{discussion}": {
+      "get": {
+        "summary": "Прочитать тему, указанную на странице форума",
+        "responses": {
+          "200": {
+            "description": "Успешное чтение",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "checked": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "activity": {
+                      "$ref": "#/components/schemas/ActivityRef"
+                    },
+                    "discussion_id": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 999999999999
+                    },
+                    "posts": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Post"
+                      }
+                    }
+                  },
+                  "required": [
+                    "checked",
+                    "activity",
+                    "discussion_id",
+                    "posts"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 999999999999
+            }
+          },
+          {
+            "in": "path",
+            "name": "discussion",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 999999999999
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 999,
+              "default": 0,
+              "description": "Номер страницы форума с нуля"
+            }
+          }
+        ],
+        "operationId": "getActivitiesByIdDiscussionsByDiscussion"
+      }
+    },
+    "/v1/files/{handle}": {
+      "get": {
+        "summary": "Скачать вложение по временному идентификатору",
+        "responses": {
+          "200": {
+            "description": "Содержимое файла, до 32 МиБ",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error413"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "handle",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{32}$"
+            }
+          }
+        ],
+        "operationId": "getFilesByHandle"
       }
     }
   },
@@ -387,6 +1054,22 @@
           },
           "activity_count": {
             "type": "integer"
+          },
+          "short_name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "progress": {
+            "type": "number",
+            "nullable": true
+          },
+          "favourite": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -430,6 +1113,22 @@
             "items": {
               "$ref": "#/components/schemas/Activity"
             }
+          },
+          "short_name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "progress": {
+            "type": "number",
+            "nullable": true
+          },
+          "favourite": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -512,6 +1211,565 @@
           "time",
           "due"
         ]
+      },
+      "Field": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "value"
+        ]
+      },
+      "Link": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          }
+        },
+        "required": [
+          "title",
+          "url"
+        ]
+      },
+      "File": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{32}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "download": {
+            "type": "string",
+            "pattern": "^/v1/files/[A-Za-z0-9_-]{32}$"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "download"
+        ]
+      },
+      "ActivityRef": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "section": {
+            "type": "string"
+          },
+          "dates": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999999999999
+          },
+          "course_id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999999999999
+          },
+          "stale": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "url",
+          "section",
+          "dates",
+          "text",
+          "id",
+          "course_id",
+          "stale"
+        ]
+      },
+      "CalendarEvent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "course_id": {
+            "type": "integer",
+            "nullable": true
+          },
+          "subject": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "due": {
+            "type": "boolean",
+            "description": "ВШЭ явно указала событие со сроком сдачи или закрытием"
+          },
+          "description": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "duration": {
+            "type": "integer",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "course_id",
+          "subject",
+          "title",
+          "url",
+          "kind",
+          "time",
+          "due",
+          "description",
+          "location",
+          "duration"
+        ]
+      },
+      "Notice": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999999999999
+          },
+          "title": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "read": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true
+          },
+          "time": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "text",
+          "read",
+          "kind",
+          "url",
+          "time"
+        ]
+      },
+      "CourseGrade": {
+        "type": "object",
+        "properties": {
+          "course_id": {
+            "type": "integer",
+            "nullable": true
+          },
+          "title": {
+            "type": "string"
+          },
+          "grade": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "course_id",
+          "title",
+          "grade"
+        ]
+      },
+      "Grade": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "activity_id": {
+            "type": "integer",
+            "nullable": true
+          },
+          "grade": {
+            "type": "string",
+            "nullable": true
+          },
+          "weight": {
+            "type": "string",
+            "nullable": true
+          },
+          "range": {
+            "type": "string",
+            "nullable": true
+          },
+          "percentage": {
+            "type": "string",
+            "nullable": true
+          },
+          "feedback": {
+            "type": "string",
+            "nullable": true
+          },
+          "contribution": {
+            "type": "string",
+            "nullable": true
+          },
+          "columns": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "nullable": true
+            }
+          }
+        },
+        "required": [
+          "title",
+          "kind",
+          "activity_id",
+          "grade",
+          "weight",
+          "range",
+          "percentage",
+          "feedback",
+          "contribution",
+          "columns"
+        ]
+      },
+      "SectionEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "nullable": true
+          },
+          "kind": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "availability": {
+            "type": "string"
+          },
+          "dates": {
+            "type": "string"
+          },
+          "completion": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "description",
+          "availability",
+          "dates",
+          "completion"
+        ]
+      },
+      "Section": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "nullable": true
+          },
+          "title": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SectionEntry"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "summary",
+          "entries"
+        ]
+      },
+      "Assignment": {
+        "type": "object",
+        "properties": {
+          "submission_status": {
+            "type": "string",
+            "nullable": true
+          },
+          "grading_status": {
+            "type": "string",
+            "nullable": true
+          },
+          "last_modified": {
+            "type": "string",
+            "nullable": true
+          },
+          "grade": {
+            "type": "string",
+            "nullable": true
+          },
+          "submission": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Field"
+            }
+          },
+          "feedback": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Field"
+            }
+          }
+        },
+        "required": [
+          "submission_status",
+          "grading_status",
+          "last_modified",
+          "grade",
+          "submission",
+          "feedback"
+        ]
+      },
+      "Quiz": {
+        "type": "object",
+        "properties": {
+          "settings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "result": {
+            "type": "string",
+            "nullable": true
+          },
+          "attempts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "fields": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Field"
+                  }
+                }
+              },
+              "required": [
+                "title",
+                "fields"
+              ]
+            }
+          },
+          "summary": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "settings",
+          "result",
+          "attempts",
+          "summary"
+        ]
+      },
+      "Discussion": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999999999999
+          },
+          "title": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string"
+          },
+          "replies": {
+            "type": "string"
+          },
+          "last_post": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "author",
+          "replies",
+          "last_post"
+        ]
+      },
+      "Post": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "nullable": true
+          },
+          "title": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string",
+            "nullable": true
+          },
+          "text": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/File"
+            }
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Link"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "author",
+          "time",
+          "text",
+          "files",
+          "links"
+        ]
+      }
+    },
+    "responses": {
+      "Error400": {
+        "description": "Некорректные параметры",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error401": {
+        "description": "Нужен Bearer-токен",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error404": {
+        "description": "Объект не найден, недоступен или срок ссылки истёк",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error413": {
+        "description": "Вложение превышает 32 МиБ",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error503": {
+        "description": "Данные ВШЭ недоступны или требуется вход",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Error500": {
+        "description": "Внутренняя ошибка",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
       }
     }
   }
