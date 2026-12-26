@@ -1,0 +1,14 @@
+services:
+  hse-api:
+    build: .
+    init: true
+    env_file: .env
+    environment:
+      HSE_API_HOST: 0.0.0.0
+      HSE_API_PORT: 8083
+    ports:
+      - "127.0.0.1:${HSE_API_PORT:-8083}:8083"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
